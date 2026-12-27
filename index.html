@@ -3,35 +3,23 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>XIAO IMU + Audio Studio</title>
+<title>XIAO IMU + ADPCM Audio Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 <style>
-  :root {
-    --bg:#f4f7fb; --panel:#fff; --panel2:#f0f4fa; --border:#c9d4e3;
-    --text:#0d1b2a; --muted:#4a5a70; --accent:#0b6bcb; --accent2:#157f3b;
-    --warn:#9a5b00; --err:#b00020; --grid:#dbe4ef;
-    --x:#d32f2f; --y:#2e7d32; --z:#1565c0; --env:#7b1fa2;
-  }
-  body.dark {
-    --bg:#0b0f14; --panel:#121821; --panel2:#0f141c; --border:#2a3648;
-    --text:#eef4fb; --muted:#9fb0c7; --accent:#4cc2ff; --accent2:#7ee787;
-    --warn:#ffb454; --err:#ff6b6b; --grid:#1e2836;
-    --x:#ff6b6b; --y:#7ee787; --z:#4cc2ff; --env:#d0a4ff;
-  }
+  :root{--bg:#f4f7fb;--panel:#fff;--panel2:#f0f4fa;--border:#c9d4e3;--text:#0d1b2a;--muted:#4a5a70;--accent:#0b6bcb;--accent2:#157f3b;--warn:#9a5b00;--err:#b00020;--grid:#dbe4ef;--x:#d32f2f;--y:#2e7d32;--z:#1565c0;--aud:#7b1fa2;}
+  body.dark{--bg:#0b0f14;--panel:#121821;--panel2:#0f141c;--border:#2a3648;--text:#eef4fb;--muted:#9fb0c7;--accent:#4cc2ff;--accent2:#7ee787;--warn:#ffb454;--err:#ff6b6b;--grid:#1e2836;--x:#ff6b6b;--y:#7ee787;--z:#4cc2ff;--aud:#d0a4ff;}
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;background:var(--bg);color:var(--text);}
   body{font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:18px;line-height:1.45;-webkit-font-smoothing:antialiased;}
   .mono{font-family:"JetBrains Mono",ui-monospace,monospace;}
   header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 22px;border-bottom:2px solid var(--border);background:var(--panel);position:sticky;top:0;z-index:10;}
-  header h1{font-size:22px;font-weight:700;margin:0;}
-  header h1 span{color:var(--accent);}
+  header h1{font-size:22px;font-weight:700;margin:0;} header h1 span{color:var(--accent);}
   .spacer{flex:1;}
   .pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;border:2px solid var(--border);background:var(--panel2);font-size:15px;font-weight:600;color:var(--muted);}
   .pill .dot{width:11px;height:11px;border-radius:50%;background:var(--muted);}
-  .pill.connected .dot{background:var(--accent2);}
-  .pill.recording .dot{background:var(--err);}
+  .pill.connected .dot{background:var(--accent2);} .pill.recording .dot{background:var(--err);}
   button{font-family:inherit;font-size:18px;font-weight:700;padding:14px 22px;min-height:52px;border-radius:12px;cursor:pointer;border:2px solid var(--border);background:var(--panel);color:var(--text);transition:all .15s ease;}
   button:hover:not(:disabled){border-color:var(--accent);color:var(--accent);}
   button:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
@@ -44,8 +32,7 @@
   button.success:hover:not(:disabled){background:var(--accent2);color:#fff;}
   button.small{font-size:15px;min-height:42px;padding:9px 14px;}
   main{padding:20px 22px 60px;max-width:1500px;margin:0 auto;}
-  .grid{display:grid;gap:16px;}
-  .grid.cols-4{grid-template-columns:repeat(4,1fr);}
+  .grid{display:grid;gap:16px;} .grid.cols-4{grid-template-columns:repeat(4,1fr);}
   @media(max-width:1100px){.grid.cols-4{grid-template-columns:repeat(2,1fr);}}
   @media(max-width:640px){.grid.cols-4{grid-template-columns:1fr;}}
   .card{background:var(--panel);border:2px solid var(--border);border-radius:14px;padding:18px 20px;}
@@ -61,10 +48,7 @@
   .legend span{display:inline-flex;align-items:center;gap:7px;}
   .legend i{width:16px;height:4px;border-radius:2px;display:inline-block;}
   .log{background:var(--panel2);border:2px solid var(--border);border-radius:10px;padding:12px 14px;height:180px;overflow-y:auto;font-family:"JetBrains Mono",monospace;font-size:14px;line-height:1.55;color:var(--muted);}
-  .log .t{color:var(--muted);}
-  .log .err{color:var(--err);font-weight:600;}
-  .log .ok{color:var(--accent2);font-weight:600;}
-  .log .info{color:var(--accent);font-weight:600;}
+  .log .t{color:var(--muted);} .log .err{color:var(--err);font-weight:600;} .log .ok{color:var(--accent2);font-weight:600;} .log .info{color:var(--accent);font-weight:600;}
   .controls{display:flex;flex-wrap:wrap;gap:12px;}
   .banner{padding:16px 18px;border-radius:12px;margin-bottom:18px;font-size:18px;font-weight:600;border:2px solid var(--border);background:var(--panel);}
   .banner.warn{border-color:var(--warn);color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--panel));}
@@ -83,7 +67,7 @@
 </head>
 <body>
 <header>
-  <h1>XIAO <span>IMU + Audio</span> Studio</h1>
+  <h1>XIAO <span>IMU + ADPCM Audio</span> Studio</h1>
   <span class="pill" id="connPill"><span class="dot"></span><span id="connText">No sensors</span></span>
   <span class="pill" id="recPill"><span class="dot"></span><span id="recText">Idle</span></span>
   <div class="spacer"></div>
@@ -91,28 +75,35 @@
 </header>
 <main>
   <div id="banner" class="banner" style="display:none"></div>
+
   <div class="card" style="margin-bottom:18px">
-    <h3>Workflow — 1. Pair · 2. Start Recording · 3. Stop Recording · 4. Refresh Data · 5. Download CSV</h3>
+    <h3>Workflow — 1. Pair · 2. Start Recording · 3. Stop Recording · 4. Refresh · 5. Download</h3>
     <div class="controls">
       <button class="primary" id="btnPair">1. Pair sensor</button>
       <button class="success" id="btnStartRec" disabled>2. Start Recording</button>
       <button class="danger" id="btnStopRec" disabled>3. Stop Recording</button>
       <button id="btnRefresh" disabled>4. Refresh Data</button>
-      <button class="primary" id="btnDownload" disabled>5. Download .csv</button>
+      <button class="primary" id="btnDlCsv" disabled>5a. Download IMU CSV</button>
+      <button class="primary" id="btnDlWav" disabled>5b. Download Audio WAV</button>
+      <button class="small" id="btnPlayWav" disabled>▶ Play last WAV</button>
     </div>
     <div style="margin-top:14px">
-      <div class="metric-row"><span class="label">Buffer status</span><span class="val mono" id="bufStatus">0 rows in memory</span></div>
-      <div class="metric-row"><span class="label">Sensors in buffer</span><span class="val mono" id="bufSensors">—</span></div>
+      <div class="metric-row"><span class="label">IMU rows</span><span class="val mono" id="imuRows">0</span></div>
+      <div class="metric-row"><span class="label">Audio samples (8 kHz)</span><span class="val mono" id="audSamples">0</span></div>
+      <div class="metric-row"><span class="label">Audio duration</span><span class="val mono" id="audDur">0.00 s</span></div>
       <div class="metric-row"><span class="label">Recording state</span><span class="val mono" id="recState">Stopped</span></div>
     </div>
   </div>
+
   <div class="grid cols-4" style="margin-bottom:18px">
     <div class="card"><h3>Total sensors</h3><div class="metric"><span id="sensorCount">0</span><span class="unit">connected</span></div><div class="metric-row"><span class="label">Recording</span><span class="val mono" id="recCount">0</span></div></div>
-    <div class="card"><h3>Total samples</h3><div class="metric"><span id="smpCount">0</span></div><div class="metric-row"><span class="label">Packets</span><span class="val mono" id="pktCount">0</span></div></div>
-    <div class="card"><h3>CSV rows</h3><div class="metric"><span id="csvRows">0</span></div><div class="metric-row"><span class="label">CRC errors</span><span class="val mono" id="crcErr">0</span></div></div>
+    <div class="card"><h3>Total IMU samples</h3><div class="metric"><span id="smpCount">0</span></div><div class="metric-row"><span class="label">Packets</span><span class="val mono" id="pktCount">0</span></div></div>
+    <div class="card"><h3>Audio packets</h3><div class="metric"><span id="audPkts">0</span></div><div class="metric-row"><span class="label">CRC errors</span><span class="val mono" id="crcErr">0</span></div></div>
     <div class="card"><h3>Health</h3><div class="metric-row"><span class="label">Overflow</span><span class="val mono" id="ovf">0</span></div><div class="metric-row"><span class="label">I2C errors</span><span class="val mono" id="i2cErr">0</span></div><div class="metric-row"><span class="label">Audio ovf</span><span class="val mono" id="audioOvf">0</span></div></div>
   </div>
+
   <div id="sensorList"></div>
+
   <div class="card" style="margin-bottom:18px">
     <h3>Broadcast controls</h3>
     <div class="controls">
@@ -122,26 +113,28 @@
       <button class="danger" id="btnDisconnectAll" disabled>Disconnect all</button>
     </div>
   </div>
+
   <div class="card"><h3>Event log</h3><div class="log" id="log"></div></div>
 </main>
 <script>
 // ============ CONFIG ============
-const SERVICE_UUID     = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
-const CTRL_CHAR_UUID   = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
-const DATA_CHAR_UUID   = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
-const STATUS_CHAR_UUID = "6e400004-b5a3-f393-e0a9-e50e24dcca9e";
-const AUDIO_CHAR_UUID  = "6e400005-b5a3-f393-e0a9-e50e24dcca9e";
-const DEVICE_NAME      = "XIAO-IMU-200Hz";
+const SERVICE_UUID="6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const CTRL_CHAR_UUID="6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+const DATA_CHAR_UUID="6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+const STATUS_CHAR_UUID="6e400004-b5a3-f393-e0a9-e50e24dcca9e";
+const AUDIO_CHAR_UUID="6e400005-b5a3-f393-e0a9-e50e24dcca9e";
+const DEVICE_NAME="XIAO-IMU-200Hz";
 
-const CMD_START_REC=0x01, CMD_STOP_REC=0x02, CMD_RESET_DATA=0x03, CMD_CAL_GYRO=0x04, CMD_PING=0x05;
-const PACKET_MAGIC=0xA5, AUDIO_MAGIC=0xA6, PACKET_VERSION=0x01;
-const FLAG_RECORDING=0x10, FLAG_CALIBRATED=0x20, FLAG_I2C_ERROR=0x40, FLAG_OVERFLOW=0x80;
-const HEADER_SIZE=12, SAMPLE_SIZE=14, AUDIO_HEADER_SIZE=9;
-const ACCEL_LSB_PER_G=4096.0, GYRO_LSB_PER_DPS=65.5;
-const CHART_POINTS=400, AUDIO_CHART_POINTS=600;
+const CMD_START_REC=0x01,CMD_STOP_REC=0x02,CMD_RESET_DATA=0x03,CMD_CAL_GYRO=0x04,CMD_PING=0x05,CMD_AUDIO_ON=0x06,CMD_AUDIO_OFF=0x07;
+const PACKET_MAGIC=0xA5,AUDIO_MAGIC=0xA6,PACKET_VERSION=0x01;
+const FLAG_RECORDING=0x10,FLAG_CALIBRATED=0x20,FLAG_I2C_ERROR=0x40,FLAG_OVERFLOW=0x80;
+const HEADER_SIZE=12,SAMPLE_SIZE=14,AUDIO_HEADER_SIZE=8;
+const ACCEL_LSB_PER_G=4096.0,GYRO_LSB_PER_DPS=65.5;
+const CHART_POINTS=400,AUDIO_CHART_POINTS=400;
+const AUDIO_RATE_HZ=8000;
 
 const $=(id)=>document.getElementById(id);
-const el={connPill:$("connPill"),connText:$("connText"),recPill:$("recPill"),recText:$("recText"),btnTheme:$("btnTheme"),btnPair:$("btnPair"),btnStartRec:$("btnStartRec"),btnStopRec:$("btnStopRec"),btnRefresh:$("btnRefresh"),btnDownload:$("btnDownload"),btnCal:$("btnCal"),btnReset:$("btnReset"),btnPing:$("btnPing"),btnDisconnectAll:$("btnDisconnectAll"),bufStatus:$("bufStatus"),bufSensors:$("bufSensors"),recState:$("recState"),sensorCount:$("sensorCount"),recCount:$("recCount"),smpCount:$("smpCount"),pktCount:$("pktCount"),csvRows:$("csvRows"),ovf:$("ovf"),i2cErr:$("i2cErr"),crcErr:$("crcErr"),audioOvf:$("audioOvf"),log:$("log"),banner:$("banner"),sensorList:$("sensorList")};
+const el={connPill:$("connPill"),connText:$("connText"),recPill:$("recPill"),recText:$("recText"),btnTheme:$("btnTheme"),btnPair:$("btnPair"),btnStartRec:$("btnStartRec"),btnStopRec:$("btnStopRec"),btnRefresh:$("btnRefresh"),btnDlCsv:$("btnDlCsv"),btnDlWav:$("btnDlWav"),btnPlayWav:$("btnPlayWav"),imuRows:$("imuRows"),audSamples:$("audSamples"),audDur:$("audDur"),recState:$("recState"),sensorCount:$("sensorCount"),recCount:$("recCount"),smpCount:$("smpCount"),pktCount:$("pktCount"),audPkts:$("audPkts"),csvRowsPlaceholder:null,ovf:$("ovf"),i2cErr:$("i2cErr"),crcErr:$("crcErr"),audioOvf:$("audioOvf"),btnCal:$("btnCal"),btnReset:$("btnReset"),btnPing:$("btnPing"),btnDisconnectAll:$("btnDisconnectAll"),log:$("log"),banner:$("banner"),sensorList:$("sensorList")};
 
 function log(msg,cls=""){const now=new Date();const t=now.toLocaleTimeString([],{hour12:false})+"."+String(now.getMilliseconds()).padStart(3,"0");const div=document.createElement("div");div.innerHTML=`<span class="t">[${t}]</span> <span class="${cls}">${escapeHtml(msg)}</span>`;el.log.appendChild(div);el.log.scrollTop=el.log.scrollHeight;while(el.log.children.length>300)el.log.removeChild(el.log.firstChild);}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -149,28 +142,63 @@ function showBanner(msg,cls="warn"){el.banner.style.display="block";el.banner.cl
 function hideBanner(){el.banner.style.display="none";}
 
 function verifyImuPacket(buf){
-  if(buf.length<HEADER_SIZE) return false;
-  const payload=buf.length-HEADER_SIZE; let crc=0xFFFF;
+  if(buf.length<HEADER_SIZE)return false;
+  const payload=buf.length-HEADER_SIZE;let crc=0xFFFF;
   const feed=(b)=>{crc^=(b<<8);for(let i=0;i<8;i++){crc=(crc&0x8000)?(((crc<<1)^0x1021)&0xFFFF):((crc<<1)&0xFFFF);}};
-  for(let i=0;i<10;i++) feed(buf[i]);
-  for(let i=HEADER_SIZE;i<HEADER_SIZE+payload;i++) feed(buf[i]);
-  const calc=crc&0xFFFF; const recv=buf[10]|(buf[11]<<8);
-  return calc===recv;
+  for(let i=0;i<10;i++)feed(buf[i]);
+  for(let i=HEADER_SIZE;i<HEADER_SIZE+payload;i++)feed(buf[i]);
+  const calc=crc&0xFFFF;const recv=buf[10]|(buf[11]<<8);return calc===recv;
 }
 
-let packetCount=0, sampleCount=0, crcErrors=0, audioOverflowGlobal=0;
-let csvRows=[], csvSensors=new Set(), isRecordingGlobal=false;
+// ============ IMA ADPCM DECODER ============
+const kIndexTable=new Int8Array([-1,-1,-1,-1,2,4,6,8,-1,-1,-1,-1,2,4,6,8]);
+const kStepTable=new Int16Array([
+  7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,
+  88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,
+  598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,
+  3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,
+  12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767
+]);
+
+function makeAdpcmDecoder(){
+  let predictor=0,index=0;
+  return{
+    decodeNibble(nib){
+      const step=kStepTable[index];
+      let code=nib&0x0F;
+      let diff=step>>3;
+      if(code&4)diff+=step;
+      if(code&2)diff+=step>>1;
+      if(code&1)diff+=step>>2;
+      if(code&8)predictor-=diff;else predictor+=diff;
+      if(predictor>32767)predictor=32767;
+      if(predictor<-32768)predictor=-32768;
+      index+=kIndexTable[code];
+      if(index<0)index=0;if(index>88)index=88;
+      return predictor;
+    },
+    reset(){predictor=0;index=0;}
+  };
+}
+
+// ============ GLOBAL STATE ============
+let packetCount=0,sampleCount=0,crcErrors=0,audioPacketCount=0;
+let imuRows=[],imuSensors=new Set();
+let audioPcm=[];          // decoded int16 PCM samples across all sensors
+let audioSensors=new Set();
+let isRecordingGlobal=false;
+
 const sensors=new Map();
 
 function normalizeMac(id){if(!id)return null;const m=String(id).match(/([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}/);if(m)return m[0].toUpperCase().replace(/-/g,":");return null;}
 function createSensor(device){
   const id=device.id||("sensor-"+Math.random().toString(36).slice(2,10));
   const fallback=normalizeMac(device.id)||device.id||"unknown";
-  return{id,mac:fallback,name:device.name||DEVICE_NAME,device,dataChar:null,audioChar:null,ctrlChar:null,statusChar:null,connected:false,recording:false,calibrated:false,packetCount:0,sampleCount:0,audioCount:0,crcErrors:0,overflow:0,i2cErr:0,audioOvf:0,seqLast:-1,audioSeqLast:-1,rateWindowStart:performance.now(),rateWindowSamples:0,rate:0,audioRateWindowStart:performance.now(),audioRateWindowSamples:0,audioRate:0,last:{ax:0,ay:0,az:0,gx:0,gy:0,gz:0,env:0},accX:[],accY:[],accZ:[],gyrX:[],gyrY:[],gyrZ:[],envBuf:[],ui:null};
+  return{id,mac:fallback,name:device.name||DEVICE_NAME,device,dataChar:null,audioChar:null,ctrlChar:null,statusChar:null,connected:false,recording:false,calibrated:false,packetCount:0,sampleCount:0,audioCount:0,crcErrors:0,overflow:0,i2cErr:0,audioOvf:0,seqLast:-1,audioSeqLast:-1,rateWindowStart:performance.now(),rateWindowSamples:0,rate:0,audioRateWindowStart:performance.now(),audioRateWindowSamples:0,audioRate:0,last:{ax:0,ay:0,az:0,gx:0,gy:0,gz:0},accX:[],accY:[],accZ:[],gyrX:[],gyrY:[],gyrZ:[],waveBuf:[],adpcmDec:makeAdpcmDecoder(),ui:null};
 }
 
 function buildSensorUI(s){
-  const wrap=document.createElement("div"); wrap.className="sensor-card"; wrap.dataset.id=s.id;
+  const wrap=document.createElement("div");wrap.className="sensor-card";wrap.dataset.id=s.id;
   wrap.innerHTML=`
     <div class="sensor-head">
       <span class="name">${escapeHtml(s.name)}</span>
@@ -191,7 +219,6 @@ function buildSensorUI(s){
         <div class="metric-row"><span class="label">IMU samples</span><span class="val mono" data-role="smp">0</span></div>
         <div class="metric-row"><span class="label">Audio rate</span><span class="val mono" data-role="audioRate">0 Hz</span></div>
         <div class="metric-row"><span class="label">Audio samples</span><span class="val mono" data-role="audioSmp">0</span></div>
-        <div class="metric-row"><span class="label">Env (0-255)</span><span class="val mono" data-role="env">—</span></div>
         <div class="metric-row"><span class="label">Seq</span><span class="val mono" data-role="seq">—</span></div>
         <div class="metric-row"><span class="label">Overflow</span><span class="val mono" data-role="ovf">0</span></div>
         <div class="metric-row"><span class="label">I2C err</span><span class="val mono" data-role="i2c">0</span></div>
@@ -205,27 +232,18 @@ function buildSensorUI(s){
       </div>
     </div>
     <div class="sensor-grid" style="margin-top:12px">
-      <div>
-        <h3>Acceleration — live</h3>
-        <canvas data-role="accCanvas"></canvas>
-        <div class="legend"><span><i style="background:var(--x)"></i>X</span><span><i style="background:var(--y)"></i>Y</span><span><i style="background:var(--z)"></i>Z</span></div>
-      </div>
-      <div>
-        <h3>Gyroscope — live</h3>
-        <canvas data-role="gyrCanvas"></canvas>
-        <div class="legend"><span><i style="background:var(--x)"></i>X</span><span><i style="background:var(--y)"></i>Y</span><span><i style="background:var(--z)"></i>Z</span></div>
-      </div>
+      <div><h3>Acceleration — live</h3><canvas data-role="accCanvas"></canvas>
+        <div class="legend"><span><i style="background:var(--x)"></i>X</span><span><i style="background:var(--y)"></i>Y</span><span><i style="background:var(--z)"></i>Z</span></div></div>
+      <div><h3>Gyroscope — live</h3><canvas data-role="gyrCanvas"></canvas>
+        <div class="legend"><span><i style="background:var(--x)"></i>X</span><span><i style="background:var(--y)"></i>Y</span><span><i style="background:var(--z)"></i>Z</span></div></div>
     </div>
     <div class="sensor-grid" style="margin-top:12px">
-      <div>
-        <h3>Audio envelope (500 Hz)</h3>
-        <canvas data-role="envCanvas"></canvas>
-        <div class="legend"><span><i style="background:var(--env)"></i>Envelope (0-255)</span></div>
-      </div>
+      <div><h3>Audio waveform (8 kHz, decoded ADPCM)</h3><canvas data-role="waveCanvas"></canvas>
+        <div class="legend"><span><i style="background:var(--aud)"></i>PCM ±32768</span></div></div>
     </div>
   `;
   el.sensorList.appendChild(wrap);
-  s.ui={root:wrap,mac:wrap.querySelector('[data-role="mac"]'),conn:wrap.querySelector('[data-role="conn"]'),rec:wrap.querySelector('[data-role="rec"]'),cal:wrap.querySelector('[data-role="cal"]'),ax:wrap.querySelector('[data-role="ax"]'),ay:wrap.querySelector('[data-role="ay"]'),az:wrap.querySelector('[data-role="az"]'),gx:wrap.querySelector('[data-role="gx"]'),gy:wrap.querySelector('[data-role="gy"]'),gz:wrap.querySelector('[data-role="gz"]'),rate:wrap.querySelector('[data-role="rate"]'),smp:wrap.querySelector('[data-role="smp"]'),audioRate:wrap.querySelector('[data-role="audioRate"]'),audioSmp:wrap.querySelector('[data-role="audioSmp"]'),env:wrap.querySelector('[data-role="env"]'),seq:wrap.querySelector('[data-role="seq"]'),ovf:wrap.querySelector('[data-role="ovf"]'),i2c:wrap.querySelector('[data-role="i2c"]'),crc:wrap.querySelector('[data-role="crc"]'),accCanvas:wrap.querySelector('[data-role="accCanvas"]'),gyrCanvas:wrap.querySelector('[data-role="gyrCanvas"]'),envCanvas:wrap.querySelector('[data-role="envCanvas"]'),disconnectBtn:wrap.querySelector('[data-role="disconnect"]')};
+  s.ui={root:wrap,mac:wrap.querySelector('[data-role="mac"]'),conn:wrap.querySelector('[data-role="conn"]'),rec:wrap.querySelector('[data-role="rec"]'),cal:wrap.querySelector('[data-role="cal"]'),ax:wrap.querySelector('[data-role="ax"]'),ay:wrap.querySelector('[data-role="ay"]'),az:wrap.querySelector('[data-role="az"]'),gx:wrap.querySelector('[data-role="gx"]'),gy:wrap.querySelector('[data-role="gy"]'),gz:wrap.querySelector('[data-role="gz"]'),rate:wrap.querySelector('[data-role="rate"]'),smp:wrap.querySelector('[data-role="smp"]'),audioRate:wrap.querySelector('[data-role="audioRate"]'),audioSmp:wrap.querySelector('[data-role="audioSmp"]'),seq:wrap.querySelector('[data-role="seq"]'),ovf:wrap.querySelector('[data-role="ovf"]'),i2c:wrap.querySelector('[data-role="i2c"]'),crc:wrap.querySelector('[data-role="crc"]'),accCanvas:wrap.querySelector('[data-role="accCanvas"]'),gyrCanvas:wrap.querySelector('[data-role="gyrCanvas"]'),waveCanvas:wrap.querySelector('[data-role="waveCanvas"]'),disconnectBtn:wrap.querySelector('[data-role="disconnect"]')};
   s.ui.disconnectBtn.addEventListener("click",()=>disconnectSensor(s));
 }
 function removeSensorUI(s){if(s.ui&&s.ui.root&&s.ui.root.parentNode)s.ui.root.parentNode.removeChild(s.ui.root);}
@@ -255,10 +273,10 @@ function drawChart(canvas,series,colors,yMin,yMax){
 }
 function renderSensorCharts(s){
   if(!s.ui)return;
-  const x=getCssVar("--x")||"#d32f2f",y=getCssVar("--y")||"#2e7d32",z=getCssVar("--z")||"#1565c0",env=getCssVar("--env")||"#7b1fa2";
+  const x=getCssVar("--x")||"#d32f2f",y=getCssVar("--y")||"#2e7d32",z=getCssVar("--z")||"#1565c0",aud=getCssVar("--aud")||"#7b1fa2";
   drawChart(s.ui.accCanvas,[s.accX,s.accY,s.accZ],[x,y,z],-2,2);
   drawChart(s.ui.gyrCanvas,[s.gyrX,s.gyrY,s.gyrZ],[x,y,z],-300,300);
-  drawChart(s.ui.envCanvas,[s.envBuf],[env],0,255);
+  drawChart(s.ui.waveCanvas,[s.waveBuf],[aud],undefined,undefined);
 }
 function pushImuSample(s,ax,ay,az,gx,gy,gz){
   s.accX.push(ax);s.accY.push(ay);s.accZ.push(az);
@@ -266,23 +284,22 @@ function pushImuSample(s,ax,ay,az,gx,gy,gz){
   while(s.accX.length>CHART_POINTS){s.accX.shift();s.accY.shift();s.accZ.shift();}
   while(s.gyrX.length>CHART_POINTS){s.gyrX.shift();s.gyrY.shift();s.gyrZ.shift();}
 }
-function pushAudioEnv(s,env){
-  s.envBuf.push(env);
-  while(s.envBuf.length>AUDIO_CHART_POINTS)s.envBuf.shift();
+function pushAudioPcm(s,pcm){
+  s.waveBuf.push(pcm);
+  while(s.waveBuf.length>AUDIO_CHART_POINTS)s.waveBuf.shift();
 }
 
 function csvEscape(v){const s=String(v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
 function appendImuCsvRow(s,seq,dtUs,ax,ay,az,gx,gy,gz,flags){
   if(!isRecordingGlobal)return;
-  csvRows.push([new Date().toISOString(),csvEscape(s.mac),csvEscape(s.name),"imu",seq,dtUs,ax.toFixed(4),ay.toFixed(4),az.toFixed(4),gx.toFixed(3),gy.toFixed(3),gz.toFixed(3),"",flags].join(","));
-  csvSensors.add(s.mac);el.csvRows.textContent=csvRows.length;updateBufferUI();
+  imuRows.push([new Date().toISOString(),csvEscape(s.mac),csvEscape(s.name),seq,dtUs,ax.toFixed(4),ay.toFixed(4),az.toFixed(4),gx.toFixed(3),gy.toFixed(3),gz.toFixed(3),flags].join(","));
+  imuSensors.add(s.mac);el.imuRows.textContent=imuRows.length;updateBufferUI();
 }
-function appendAudioCsvRow(s,seq,env){
-  if(!isRecordingGlobal)return;
-  csvRows.push([new Date().toISOString(),csvEscape(s.mac),csvEscape(s.name),"audio",seq,"","","","","","","",env].join(","));
-  csvSensors.add(s.mac);el.csvRows.textContent=csvRows.length;updateBufferUI();
+function updateBufferUI(){
+  el.imuRows.textContent=imuRows.length;
+  el.audSamples.textContent=audioPcm.length;
+  el.audDur.textContent=(audioPcm.length/AUDIO_RATE_HZ).toFixed(2)+" s";
 }
-function updateBufferUI(){el.bufStatus.textContent=csvRows.length+" rows in memory";el.bufSensors.textContent=csvSensors.size?Array.from(csvSensors).join(", "):"—";}
 
 function handleStatusNotification(s,event){
   const text=new TextDecoder().decode(event.target.value);
@@ -291,7 +308,7 @@ function handleStatusNotification(s,event){
     if(j.mac&&j.mac!=="00:00:00:00:00:00"){s.mac=j.mac;if(s.ui&&s.ui.mac)s.ui.mac.textContent=s.mac;}
     if(j.ovf!==undefined)s.overflow=j.ovf;
     if(j.i2cErr!==undefined)s.i2cErr=j.i2cErr;
-    if(j.audioOvf!==undefined){s.audioOvf=j.audioOvf;audioOverflowGlobal+=0;}
+    if(j.audioOvf!==undefined)s.audioOvf=j.audioOvf;
     log(`[${s.mac}] Status: ${text}`,"info");
   }catch(e){log(`[${s.mac}] Status parse error: ${e.message}`,"err");}
 }
@@ -345,23 +362,76 @@ function handleAudioNotification(s,event){
   if(buf.length<AUDIO_HEADER_SIZE)return;
   if(buf[0]!==AUDIO_MAGIC){log(`[${s.mac}] Bad audio magic 0x${buf[0].toString(16)}`,"err");return;}
   const seq=buf[2]|(buf[3]<<8);
-  const count=buf[8];
-  if(s.audioSeqLast>=0&&seq!==((s.audioSeqLast+1)&0xFFFF)){const dropped=(seq-s.audioSeqLast-1)&0xFFFF;if(dropped>0&&dropped<1000)log(`[${s.mac}] Audio seq gap: ${dropped}`,"err");}
+  if(s.audioSeqLast>=0&&seq!==((s.audioSeqLast+1)&0xFFFF)){const dropped=(seq-s.audioSeqLast-1)&0xFFFF;if(dropped>0&&dropped<1000){log(`[${s.mac}] Audio seq gap: ${dropped}`,"err");s.adpcmDec.reset();}}
   s.audioSeqLast=seq;
-  for(let i=0;i<count;i++){
-    const o=AUDIO_HEADER_SIZE+i;if(o>=buf.length)break;
-    const env=buf[o];
-    pushAudioEnv(s,env);
-    s.audioCount++;s.audioRateWindowSamples++;
-    s.last.env=env;
-    appendAudioCsvRow(s,seq,env);
+  // Decode ADPCM: each byte = 2 samples (low nibble first)
+  const payload=buf.subarray(AUDIO_HEADER_SIZE);
+  for(let i=0;i<payload.length;i++){
+    const b=payload[i];
+    const lo=s.adpcmDec.decodeNibble(b&0x0F);
+    const hi=s.adpcmDec.decodeNibble((b>>4)&0x0F);
+    pushAudioPcm(s,lo);
+    pushAudioPcm(s,hi);
+    s.audioCount+=2;s.audioRateWindowSamples+=2;
+    if(isRecordingGlobal){audioPcm.push(lo,hi);}
   }
-  if(s.ui){s.ui.env.textContent=s.last.env;s.ui.audioSmp.textContent=s.audioCount;}
+  audioSensors.add(s.mac);
+  audioPacketCount++;audioPacketCount++;
+  el.audPkts.textContent=audioPacketCount;
+  if(s.ui){s.ui.audioSmp.textContent=s.audioCount;}
   const now=performance.now();const elapsed=(now-s.audioRateWindowStart)/1000;
   if(elapsed>=0.5){s.audioRate=s.audioRateWindowSamples/elapsed;s.audioRateWindowStart=now;s.audioRateWindowSamples=0;if(s.ui)s.ui.audioRate.textContent=s.audioRate.toFixed(0)+" Hz";}
+  updateBufferUI();
   renderSensorCharts(s);
 }
 
+// ============ WAV EXPORT ============
+function encodeWav(samples, sampleRate){
+  // 16-bit mono PCM WAV
+  const numSamples=samples.length;
+  const dataSize=numSamples*2;
+  const buf=new ArrayBuffer(44+dataSize);
+  const v=new DataView(buf);
+  const writeStr=(off,s)=>{for(let i=0;i<s.length;i++)v.setUint8(off+i,s.charCodeAt(i));};
+  writeStr(0,"RIFF"); v.setUint32(4,36+dataSize,true); writeStr(8,"WAVE");
+  writeStr(12,"fmt "); v.setUint32(16,16,true);
+  v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,sampleRate,true); v.setUint32(28,sampleRate*2,true);
+  v.setUint16(32,2,true); v.setUint16(34,16,true);
+  writeStr(36,"data"); v.setUint32(40,dataSize,true);
+  let off=44;
+  for(let i=0;i<numSamples;i++){v.setInt16(off,samples[i],true);off+=2;}
+  return new Blob([buf],{type:"audio/wav"});
+}
+
+let lastWavUrl=null;
+function downloadWav(){
+  if(audioPcm.length===0){showBanner("No audio in memory. Start Recording, then download.","warn");return;}
+  const blob=encodeWav(audioPcm,AUDIO_RATE_HZ);
+  if(lastWavUrl)URL.revokeObjectURL(lastWavUrl);
+  lastWavUrl=URL.createObjectURL(blob);
+  const a=document.createElement("a");const stamp=new Date().toISOString().replace(/[:.]/g,"-");
+  a.href=lastWavUrl;a.download=`xiao_audio_adpcm_${stamp}.wav`;document.body.appendChild(a);a.click();document.body.removeChild(a);
+  el.btnPlayWav.disabled=false;
+  log(`Downloaded WAV: ${audioPcm.length} samples, ${(audioPcm.length/AUDIO_RATE_HZ).toFixed(2)} s`,"ok");
+  showBanner(`WAV downloaded (${(audioPcm.length/AUDIO_RATE_HZ).toFixed(2)} s at ${AUDIO_RATE_HZ} Hz).`,"ok");
+}
+function playLastWav(){
+  if(!lastWavUrl){showBanner("Download a WAV first.","warn");return;}
+  const audio=new Audio(lastWavUrl);
+  audio.play().catch(e=>log(`Playback failed: ${e.message}`,"err"));
+}
+
+function downloadImuCsv(){
+  if(imuRows.length===0){showBanner("No IMU data. Start Recording first.","warn");return;}
+  const header="timestamp_iso,sensor_mac,sensor_name,seq,dt_us,ax_g,ay_g,az_g,gx_dps,gy_dps,gz_dps,flags\n";
+  const blob=new Blob([header+imuRows.join("\n")+"\n"],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob);const a=document.createElement("a");const stamp=new Date().toISOString().replace(/[:.]/g,"-");
+  a.href=url;a.download=`xiao_imu_${stamp}.csv`;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  log(`Downloaded IMU CSV: ${imuRows.length} rows`,"ok");showBanner(`IMU CSV downloaded (${imuRows.length} rows).`,"ok");
+}
+
+// ============ PAIR / DISCONNECT ============
 async function pairSensor(){
   if(!navigator.bluetooth){showBanner("Web Bluetooth not available.","err");return;}
   hideBanner();
@@ -394,33 +464,25 @@ async function broadcastCmd(cmd){let sent=0;for(const s of sensors.values()){if(
 
 async function startRecording(){
   if(!Array.from(sensors.values()).some(s=>s.connected)){showBanner("Pair at least one sensor first.","warn");return;}
-  csvRows=[];csvSensors=new Set();updateBufferUI();
+  imuRows=[];imuSensors=new Set();audioPcm=[];audioSensors=new Set();
+  for(const s of sensors.values()){s.adpcmDec.reset();s.audioSeqLast=-1;}
+  updateBufferUI();
   isRecordingGlobal=true;el.recState.textContent="Recording";el.recPill.classList.add("recording");el.recText.textContent="Recording";
+  await broadcastCmd(CMD_AUDIO_ON);
   await broadcastCmd(CMD_START_REC);
   log("Recording STARTED","ok");showBanner("Recording started. Press 3. Stop Recording when done.","ok");updateGlobalUI();
 }
 async function stopRecording(){
   isRecordingGlobal=false;el.recState.textContent="Stopped";el.recPill.classList.remove("recording");el.recText.textContent="Idle";
   await broadcastCmd(CMD_STOP_REC);
-  log(`Recording STOPPED — ${csvRows.length} rows`,"info");
-  showBanner(`Recording stopped. ${csvRows.length} CSV rows in memory.`,"ok");updateGlobalUI();
+  log(`Recording STOPPED — IMU rows=${imuRows.length}, audio samples=${audioPcm.length}`,"info");
+  showBanner(`Recording stopped. IMU ${imuRows.length} rows; audio ${(audioPcm.length/AUDIO_RATE_HZ).toFixed(2)} s.`,"ok");updateGlobalUI();
 }
 function refreshData(){
   updateBufferUI();
-  const bySensor=new Map();
-  for(const row of csvRows){const parts=row.split(",");const mac=parts[1];const kind=parts[3];if(!bySensor.has(mac))bySensor.set(mac,{imu:0,audio:0});bySensor.get(mac)[kind]++;}
-  const parts=[];for(const [mac,c] of bySensor)parts.push(`${mac}: ${c.imu} imu / ${c.audio} audio`);
-  el.bufSensors.textContent=parts.length?parts.join(" | "):"—";
   for(const s of sensors.values())renderSensorCharts(s);
-  log(`Refreshed: ${csvRows.length} rows`,"info");showBanner(`Buffer refreshed: ${csvRows.length} rows.`,"ok");
-}
-function downloadCsv(){
-  if(csvRows.length===0){showBanner("No data. Record first.","warn");return;}
-  const header="timestamp_iso,sensor_mac,sensor_name,stream,seq,dt_us,ax_g,ay_g,az_g,gx_dps,gy_dps,gz_dps,env_0_255,flags\n";
-  const blob=new Blob([header+csvRows.join("\n")+"\n"],{type:"text/csv;charset=utf-8"});
-  const url=URL.createObjectURL(blob);const a=document.createElement("a");const stamp=new Date().toISOString().replace(/[:.]/g,"-");
-  a.href=url;a.download=`xiao_imu_audio_${stamp}.csv`;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
-  log(`Downloaded CSV: ${csvRows.length} rows`,"ok");showBanner(`CSV downloaded (${csvRows.length} rows).`,"ok");
+  log(`Refreshed: IMU ${imuRows.length} rows, audio ${audioPcm.length} samples`,"info");
+  showBanner(`Buffer refreshed: IMU ${imuRows.length} rows; audio ${(audioPcm.length/AUDIO_RATE_HZ).toFixed(2)} s.`,"ok");
 }
 
 function updateGlobalUI(){
@@ -434,8 +496,9 @@ function updateGlobalUI(){
   const anyConnected=connected.length>0;
   el.btnStartRec.disabled=!anyConnected||isRecordingGlobal;
   el.btnStopRec.disabled=!isRecordingGlobal;
-  el.btnRefresh.disabled=!anyConnected&&csvRows.length===0;
-  el.btnDownload.disabled=csvRows.length===0;
+  el.btnRefresh.disabled=!anyConnected&&imuRows.length===0&&audioPcm.length===0;
+  el.btnDlCsv.disabled=imuRows.length===0;
+  el.btnDlWav.disabled=audioPcm.length===0;
   el.btnCal.disabled=!anyConnected;el.btnReset.disabled=!anyConnected;el.btnPing.disabled=!anyConnected;el.btnDisconnectAll.disabled=!anyConnected;
   el.audioOvf.textContent=Array.from(sensors.values()).reduce((a,x)=>a+x.audioOvf,0);
   updateBufferUI();
@@ -445,7 +508,9 @@ el.btnPair.addEventListener("click",pairSensor);
 el.btnStartRec.addEventListener("click",startRecording);
 el.btnStopRec.addEventListener("click",stopRecording);
 el.btnRefresh.addEventListener("click",refreshData);
-el.btnDownload.addEventListener("click",downloadCsv);
+el.btnDlCsv.addEventListener("click",downloadImuCsv);
+el.btnDlWav.addEventListener("click",downloadWav);
+el.btnPlayWav.addEventListener("click",playLastWav);
 el.btnCal.addEventListener("click",()=>broadcastCmd(CMD_CAL_GYRO));
 el.btnReset.addEventListener("click",()=>broadcastCmd(CMD_RESET_DATA));
 el.btnPing.addEventListener("click",()=>broadcastCmd(CMD_PING));
