@@ -2,7 +2,7 @@
 XIAO ESP32S3 + MPU-6050 + MAX4466 | IMU 500 Hz + ADPCM Audio 8 kHz (v5.0)
 Wiring:
 MPU-6050 SDA -> D4 (GPIO 5), SCL -> D5 (GPIO 6), AD0 -> GND (0x68)
-MAX4466 OUT  -> D10/A10 (GPIO 10)   <-- ADC pin, NOT I2C
+MAX4466 OUT  -> D8/A8 (GPIO 7)      <-- ADC pin, NOT I2C
 Both sensors VCC -> 3V3, GND -> GND
 */
 #include <Arduino.h>
@@ -13,13 +13,15 @@ Both sensors VCC -> 3V3, GND -> GND
 #include <BLE2902.h>
 #include <esp_timer.h>
 #include <esp_mac.h>
+#include "esp_adc/adc_continuous.h"
 
 // ===================== USER CONFIGURATION =====================
+
 #define BLE_DEVICE_NAME      "XIAO-IMU-500Hz"
 static constexpr int I2C_SDA_PIN     = 5;
 static constexpr int I2C_SCL_PIN     = 6;
 static constexpr uint32_t I2C_FREQ   = 400000;
-static constexpr int AUDIO_ADC_PIN   = A10;       // D10 / A10
+static constexpr int AUDIO_ADC_PIN   = A8;       // D8 / A8 (GPIO 7)
 static constexpr uint32_t IMU_RATE_HZ      = 500;
 static constexpr uint32_t IMU_PERIOD_US    = 1000000UL / IMU_RATE_HZ;
 static constexpr uint32_t AUDIO_RATE_HZ    = 8000;
@@ -162,7 +164,7 @@ static inline uint8_t adpcmEncodeSample(AdpcmState& st, int16_t sample) {
 }
 
 // ===================== SIMPLE FILTER =====================
-static Biquad hpAudio, lpAudio;
+static Biquad hpAudio, hpAudio2, lpAudio;
 static void designBiquadLP(Biquad& f, float fc, float fs) {
   float w0 = 2.0f * PI * fc / fs;
   float cw = cosf(w0), sw = sinf(w0);
@@ -222,6 +224,7 @@ static volatile bool     calRequested    = false;
 static volatile bool     resetRequested  = false;
 static volatile bool     statusRequested = false;
 static volatile bool     flushRequested  = false;
+static volatile bool     audioEnabled    = true;   // <--- ADD THIS LINE
 
 static volatile uint32_t overflowCount      = 0;
 static volatile uint32_t i2cErrorCount      = 0;
@@ -240,7 +243,6 @@ static TaskHandle_t audioTaskHandle = nullptr;
 static TaskHandle_t bleTaskHandle   = nullptr;
 
 static esp_timer_handle_t imuTimer   = nullptr;
-static esp_timer_handle_t audioTimer = nullptr;
 
 static uint8_t imuTxBuffer[HEADER_SIZE + MAX_BATCH_SAMPLES * SAMPLE_SIZE];
 static uint8_t audioTxBuffer[AUDIO_HEADER_SIZE + AUDIO_MAX_BYTES];
@@ -416,7 +418,6 @@ class ControlCallbacks : public BLECharacteristicCallbacks {
 
 // ===================== TIMERS / TASKS =====================
 static void onImuTimer(void* arg) { if (imuTaskHandle) xTaskNotifyGive(imuTaskHandle); }
-static void onAudioTimer(void* arg) { if (audioTaskHandle) xTaskNotifyGive(audioTaskHandle); }
 
 static void imuTask(void* param) {
   RawSample samples[16];
@@ -428,7 +429,7 @@ static void imuTask(void* param) {
     }
     uint8_t count = 0;
     if (readMPU6050Fifo(samples, count)) {
-      if (deviceConnected && count > 0) {
+      if (deviceConnected && isRecording && count > 0) {
         for (uint8_t i = 0; i < count; i++) {
           uint32_t h = imuHead, n = (h+1)&IMU_RING_MASK;
           uint32_t t = __atomic_load_n(&imuTail, __ATOMIC_ACQUIRE);
@@ -440,31 +441,73 @@ static void imuTask(void* param) {
   }
 }
 
+// ADC runs from hardware DMA at 8x the audio rate; every 8 readings are averaged.
+static constexpr uint32_t ADC_OVERSAMPLE    = 8;
+static constexpr uint32_t ADC_FRAME_BYTES   = 256 * SOC_ADC_DIGI_RESULT_BYTES;  // 4 ms
+
+static adc_continuous_handle_t initAudioAdc() {
+  adc_unit_t unit; adc_channel_t channel;
+  ESP_ERROR_CHECK(adc_continuous_io_to_channel(digitalPinToGPIONumber(AUDIO_ADC_PIN), &unit, &channel));
+
+  adc_continuous_handle_t handle = nullptr;
+  adc_continuous_handle_cfg_t hcfg = {};
+  hcfg.max_store_buf_size = ADC_FRAME_BYTES * 8;
+  hcfg.conv_frame_size    = ADC_FRAME_BYTES;
+  ESP_ERROR_CHECK(adc_continuous_new_handle(&hcfg, &handle));
+
+  adc_digi_pattern_config_t pattern = {};
+  pattern.atten     = ADC_ATTEN_DB_12;
+  pattern.channel   = channel;
+  pattern.unit      = unit;
+  pattern.bit_width = ADC_BITWIDTH_12;
+
+  adc_continuous_config_t cfg = {};
+  cfg.pattern_num    = 1;
+  cfg.adc_pattern    = &pattern;
+  cfg.sample_freq_hz = AUDIO_RATE_HZ * ADC_OVERSAMPLE;
+  cfg.conv_mode      = ADC_CONV_SINGLE_UNIT_1;
+  cfg.format         = ADC_DIGI_OUTPUT_FORMAT_TYPE2;
+  ESP_ERROR_CHECK(adc_continuous_config(handle, &cfg));
+  ESP_ERROR_CHECK(adc_continuous_start(handle));
+  return handle;
+}
+
 static void audioTask(void* param) {
-  designBiquadHP(hpAudio, 20.0f, AUDIO_RATE_HZ);
-  designBiquadLP(lpAudio, 200.0f, AUDIO_RATE_HZ);
-  
+  // Two high-pass stages cut the 66.7 Hz radio buzz and its first harmonic.
+  designBiquadHP(hpAudio,  150.0f,  AUDIO_RATE_HZ);
+  designBiquadHP(hpAudio2, 150.0f,  AUDIO_RATE_HZ);
+  designBiquadLP(lpAudio,  3400.0f, AUDIO_RATE_HZ);
+
+  adc_continuous_handle_t adc = initAudioAdc();
+  static uint8_t frame[ADC_FRAME_BYTES];
+  uint32_t sum = 0, n8 = 0;
+
   for (;;) {
-    // Block efficiently until the 8kHz hardware timer fires
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY); 
-    
-    int raw = analogRead(AUDIO_ADC_PIN);
-    float x = (static_cast<float>(raw) - 2048.0f) / 2048.0f;
-    x = hpAudio.process(x);
-    x = lpAudio.process(x);
-    int16_t pcm = static_cast<int16_t>(lroundf(x * 16000.0f));
-    
-    if (pcm > 32767) pcm = 32767;
-    if (pcm < -32768) pcm = -32768;
-    
-    if (deviceConnected) {
-      uint32_t h = audioHead, n = (h+1)&AUDIO_RING_MASK;
-      uint32_t t = __atomic_load_n(&audioTail, __ATOMIC_ACQUIRE);
-      if (n == t) { audioOverflowCount++; }
-      else {
-        audioRing[h].ts_us = micros();
-        audioRing[h].pcm = pcm;
-        __atomic_store_n(&audioHead, n, __ATOMIC_RELEASE);
+    uint32_t got = 0;
+    if (adc_continuous_read(adc, frame, sizeof(frame), &got, 100) != ESP_OK) continue;
+
+    for (uint32_t i = 0; i < got; i += SOC_ADC_DIGI_RESULT_BYTES) {
+      const adc_digi_output_data_t* d = reinterpret_cast<const adc_digi_output_data_t*>(&frame[i]);
+      sum += d->type2.data;
+      if (++n8 < ADC_OVERSAMPLE) continue;
+
+      float x = (static_cast<float>(sum) / ADC_OVERSAMPLE - 2048.0f) / 2048.0f;
+      sum = 0; n8 = 0;
+
+      x = lpAudio.process(hpAudio2.process(hpAudio.process(x)));
+      float boosted = constrain(x * 2.0f, -1.0f, 1.0f);
+      int16_t pcm = static_cast<int16_t>(lroundf(boosted * 32000.0f));
+
+      if (deviceConnected && audioEnabled && isRecording) {
+        uint32_t h = audioHead, n = (h + 1) & AUDIO_RING_MASK;
+        uint32_t t = __atomic_load_n(&audioTail, __ATOMIC_ACQUIRE);
+        if (n == t) {
+          audioOverflowCount++;
+        } else {
+          audioRing[h].ts_us = micros();
+          audioRing[h].pcm = pcm;
+          __atomic_store_n(&audioHead, n, __ATOMIC_RELEASE);
+        }
       }
     }
   }
@@ -607,14 +650,14 @@ static void bleTask(void* param) {
       }
     }
 
-    if (audioBatchCount > 0 && (micros() - audioT0) >= 16000) {
-      transmitAudioBatch(audioT0, audioBatch, audioBatchCount);
-      audioBatchCount = 0;
+       if (imuBatch > 0 && (flushRequested || (micros() - imuT0) >= MAX_BATCH_AGE_US)) {
+      transmitImuBatch(imuBatch, imuT0); imuBatch = 0;
     }
-
-    if (imuBatch > 0 && (flushRequested || (micros() - imuT0) >= MAX_BATCH_AGE_US)) {
-      flushRequested = false; transmitImuBatch(imuBatch, imuT0); imuBatch = 0;
-    } else if (flushRequested) flushRequested = false;
+    // Ensure audio is also flushed immediately on STOP
+    if (audioBatchCount > 0 && flushRequested) {
+      transmitAudioBatch(audioT0, audioBatch, audioBatchCount); audioBatchCount = 0;
+    }
+    if (flushRequested) flushRequested = false;
 
     vTaskDelay(pdMS_TO_TICKS(2));
   }
@@ -667,9 +710,6 @@ void setup() {
   delay(800);
   Serial.println("\n=== XIAO ESP32S3 IMU+ADPCM Audio (v5.0) ===");
   
-  analogReadResolution(12);
-  analogSetAttenuation(ADC_11db);
-
   if (!initMPU6050()) {
     Serial.println("[SYSTEM] Halted: check MPU-6050 wiring");
     while (true) delay(500);
@@ -687,13 +727,6 @@ void setup() {
   };
   ESP_ERROR_CHECK(esp_timer_create(&imuTimerArgs, &imuTimer));
   ESP_ERROR_CHECK(esp_timer_start_periodic(imuTimer, IMU_PERIOD_US));
-
-  const esp_timer_create_args_t audioTimerArgs = {
-    .callback = &onAudioTimer, .arg = nullptr,
-    .dispatch_method = ESP_TIMER_TASK, .name = "audio_8khz"
-  };
-  ESP_ERROR_CHECK(esp_timer_create(&audioTimerArgs, &audioTimer));
-  ESP_ERROR_CHECK(esp_timer_start_periodic(audioTimer, AUDIO_PERIOD_US));
 
   Serial.println("[SYSTEM] Ready.");
 }
