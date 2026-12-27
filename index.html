@@ -117,6 +117,7 @@ const CMD_START = 0x01, CMD_STOP = 0x02, CMD_RESET = 0x03, CMD_CAL = 0x04, CMD_P
 let device = null, server = null, ctrlChar = null;
 let imuData = [], audioData = [];
 let recording = false;
+let timing = null;   // used to measure the real audio sample rate
 let stats = { imuRows: 0, packets: 0, audioPackets: 0, audioSamples: 0, audioDur: '0.00' };
 
 const indexTable = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
@@ -198,6 +199,17 @@ function parseAudioPacket(view) {
   adpcmState.predictor = view.getInt32(8, true);
   adpcmState.index = view.getInt8(12);
   
+  // Time the full-size packets; the sequence number also counts any that were lost
+  const seq = view.getUint16(2, true), now = performance.now();
+  if (!timing) timing = { t0: now, t1: now, last: seq, span: 0, lost: 0, full: 0, perPacket: (view.byteLength - 13) * 2 };
+  else {
+    const step = (seq - timing.last) & 0xFFFF;
+    timing.last = seq;
+    timing.lost += Math.max(step - 1, 0);
+    timing.full += step;
+    if ((view.byteLength - 13) * 2 === timing.perPacket) { timing.t1 = now; timing.span = timing.full; }
+  }
+
   const payloadStart = 13;
   // Use view.byteLength to respect the actual packet size
   for (let i = payloadStart; i < view.byteLength; i++) {
@@ -264,9 +276,9 @@ function reduceNoise(samples) {
   for (let p = -N + HOP; p < samples.length; p += HOP) {
     const [re, im] = load(p);
     for (let k = 0; k < N; k++) {
-      const post = (re[k] ** 2 + im[k] ** 2) / (noise[k] * 1.5 + 1e-9);
+      const post = (re[k] ** 2 + im[k] ** 2) / (noise[k] + 1e-9);
       const prio = 0.96 * prev[k] + 0.04 * Math.max(post - 1, 0);
-      const g = Math.max(prio / (1 + prio), 0.1);
+      const g = Math.max(prio / (1 + prio), 0.3);
       prev[k] = g * g * post;
       re[k] *= g; im[k] *= -g;   // conjugate for the inverse FFT
     }
@@ -281,6 +293,13 @@ function reduceNoise(samples) {
   return Array.from(out, (v, i) => Math.max(-32768, Math.min(32767, Math.round(v / (norm[i] || 1)))));
 }
 
+// Falls back to 8000 Hz for short takes or implausible readings
+function sampleRate() {
+  if (!timing || timing.t1 - timing.t0 < 10000) return 8000;
+  const rate = Math.round(timing.span * timing.perPacket * 1000 / (timing.t1 - timing.t0));
+  return rate > 7200 && rate < 9200 ? rate : 8000;
+}
+
 function outputAudio() {
   return document.getElementById('chkClean').checked ? reduceNoise(audioData) : audioData;
 }
@@ -291,7 +310,7 @@ function fileStamp() {
 }
 
 function clearData() {
-  imuData = []; audioData = [];
+  imuData = []; audioData = []; timing = null;
   stats = { imuRows: 0, packets: 0, audioPackets: 0, audioSamples: 0, audioDur: '0.00' };
   updateStats();
 }
@@ -316,6 +335,9 @@ async function stopRecording() {
   await new Promise(r => setTimeout(r, 400));   // let the last packets arrive
   recording = false;
   setRecordingUi(false);
+  stats.audioDur = (audioData.length / sampleRate()).toFixed(2);
+  updateStats();
+  log(`Audio rate ${sampleRate()} Hz, lost packets: ${timing ? timing.lost : 0}`, 'info');
 }
 
 async function connect() {
@@ -399,8 +421,8 @@ function downloadWav() {
   view.setUint32(16, 16, true);
   view.setUint16(20, 1, true);
   view.setUint16(22, 1, true);
-  view.setUint32(24, 8000, true);
-  view.setUint32(28, 16000, true);
+  view.setUint32(24, sampleRate(), true);
+  view.setUint32(28, sampleRate() * 2, true);
   view.setUint16(32, 2, true);
   view.setUint16(34, 16, true);
   writeString(view, 36, 'data');
@@ -420,7 +442,7 @@ function playAudio() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   const data = outputAudio();
   const numSamples = data.length;
-  const audioBuffer = audioCtx.createBuffer(1, numSamples, 8000);
+  const audioBuffer = audioCtx.createBuffer(1, numSamples, sampleRate());
   const channelData = audioBuffer.getChannelData(0);
   for (let i = 0; i < numSamples; i++) channelData[i] = data[i] / 32768.0;
   const source = audioCtx.createBufferSource();
